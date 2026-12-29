@@ -1,42 +1,58 @@
-# astrbot_plugin_pairedlocal · v0.4.6 Beta
+<p align="center"><img src="logo.png" alt="抱着鸡腿的噜咪" width="128"></p>
 
-点一下 Windows 桌宠，就能和这台电脑上的 AstrBot 聊天。可以独立使用，也可以配对自己的一个官方 QQ 机器人私聊，接着同一段对话聊。
+# Rumi DeskPaw · 噜咪·你的 AstrBot 桌宠
 
-**[下载测试版](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/tag/v0.4.6-beta.1)** · [插件 ZIP](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/download/v0.4.6-beta.1/astrbot_plugin_pairedlocal.zip) · [Windows x64 客户端（未签名）](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/download/v0.4.6-beta.1/GovernorDesk-0.4.6-win-x64.exe) · [客户端源码](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/download/v0.4.6-beta.1/GovernorDesk-Client-0.4.6-source.zip) · [SHA-256](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/download/v0.4.6-beta.1/SHA256SUMS.txt)
+嗨，我是噜咪。给我留个小桌角吧！你忙的时候我就抱着枕头打个盹，想聊天了，点我一下就好。
 
-这是社区测试版，未提交 AstrBot 插件市场。窗口中显示的「大总督」和首版涂鸦形象均为暂用。
+在 Windows 桌面上直接跟 AstrBot 聊天。可以**开一段独立对话**，也可以**接着自己的 QQ 机器人私聊往下说**。只想在电脑上看回复？保持 QQ 同步关闭就行。
 
-## 第一次使用
+**[下载 v0.4.7](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/tag/v0.4.7)**　[插件 ZIP](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/download/v0.4.7/astrbot_plugin_pairedlocal.zip) · [Windows x64 客户端（未签名）](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/download/v0.4.7/Rumi-DeskPaw-0.4.7-win-x64.exe) · [客户端源码](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/download/v0.4.7/Rumi-DeskPaw-0.4.7-source.zip) · [SHA-256](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/download/v0.4.7/SHA256SUMS.txt)
 
-1. 准备 Windows x64、.NET Framework 4.x WPF 和原版 **AstrBot 4.30.5**（Python ≥ 3.12）。启用原生运行时并配置文字模型。桌宠和宿主需在同一台电脑、同一个可信 Windows 用户下运行，各开一份。模型、记忆和语音服务可能收费。
-2. 从上方下载插件 ZIP、客户端和校验表。用 PowerShell 运行 `Get-FileHash -Algorithm SHA256 -LiteralPath '.\GovernorDesk-0.4.6-win-x64.exe'`，同样核对 ZIP。客户端未签名，请勿绕过系统保护。也可以解压客户端源码，检查后在源码根目录运行 `.\client\build.ps1` 自行编译。
-3. 在 AstrBot 插件管理中选择「从文件安装」，上传 `astrbot_plugin_pairedlocal.zip` 并启用。若宿主限制来源，只授权需要的本机来源 `desktop_only:FriendMessage:local_session`。请保留全局白名单，不授予管理权限。
-4. 运行客户端，点「不绑定 · 独立聊天」，输入文字后点发送。回车换行。再次选择独立聊天可延续宿主会话，客户端不会下载旧气泡。点击桌宠收起或展开，拖动可移动，右键退出。
+![隔离桌面上实际运行的六种动作，包括待机、招呼、思考、工作、小憩和出错](preview.png)
 
-独立聊天无需 QQ 或 LivingMemory。两种模式有各自的历史，长期记忆是否跨会话召回由宿主配置决定。
+## 第一次见面
 
-## 可选的 QQ 私聊配对
+需要同一台 Windows x64 电脑、同一个可信 Windows 用户和本机运行的 **AstrBot 4.30.5**（Python ≥ 3.12，原生运行时）。客户端需要 .NET Framework 4.x WPF。先在 AstrBot 配置可用的文字模型，模型、记忆和语音服务可能收费。暂不支持将宿主放在另一台机器或容器中。
 
-需要[官方 QQ WebSocket 适配器](https://docs.astrbot.app/platform/qqofficial/websockets.html)、LivingMemory 2.18.1 和已有当前会话的本人机器人私聊。只支持一个官方私聊。两端须用同一配置档案，开启本插件及 LivingMemory。绑定聊天仅接受兼容的 Gemini 或 OpenAI Chat Completions 配置，工具、强制唤醒前缀或自动模型回退等配置可能阻止绑定。
+1. 下载插件 ZIP、客户端和校验表。在下载目录用 PowerShell 运行 `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Rumi-DeskPaw-0.4.7-win-x64.exe'`，同样核对 ZIP。客户端未签名，请保留系统安全保护。也可以检查客户端源码后，在源码根目录运行 `.\client\build.ps1` 自行编译。
+2. 在 AstrBot 的插件管理里选「从文件安装」，上传 `astrbot_plugin_pairedlocal.zip` 并启用。从市场安装过插件的用户只需另外下载客户端。若宿主限制本地来源，只授权 `desktop_only:FriendMessage:local_session`，请保留全局白名单，无需管理权限。
+3. 运行一份客户端，点「不绑定 · 独立聊天」。输入文字，点「发送」，回车可换行。**独立聊天无需 QQ 或 LivingMemory**，下次选择它可以接着宿主里的会话聊。客户端不下载旧气泡。
+4. 点击桌宠展开或收起聊天窗，拖动可以换个桌角，右键可退出。收起半分钟后噜咪会打盹。发出消息时先思考，等回复时会敲键盘。遇到错误或结果不明时，请看面板上的具体提示。
 
-1. 点「绑定 QQ」，选择机器人实例，输入完整私聊 UMO（`实例名:FriendMessage:会话标识`）。可从宿主会话信息取得。
-2. 核对目标后获取配对口令，在 120 秒内只向对应机器人私聊发一次口令。请勿分享口令、截图或日志。绑定最长有效 30 天，换目标前先解除。
-3. 桌宠使用本地来源与已授权的私聊共享当前上下文。**同步默认关闭**。勾选后，机器人只尝试将本轮回复发回该私聊，不代个人 QQ 发送输入，不搬运全部 QQ 消息。一次处理一条，遇到未知结果请核对私聊，切勿补发。
+## 可选的 QQ 私聊绑定
 
-独立模式仅支持文字。绑定模式下，具备相应能力的 Gemini 模型可以接收一张 PNG/JPEG 或一段已有的单声道 PCM16 WAV（单文件不超过 1 MiB）。附上文字并确认后才提交，客户端不会录音。输入附件不直接转发到 QQ，回复可能复述输入。附件和对话可能由宿主或服务商留存。
+要接着 QQ 聊，需要[官方 QQ WebSocket 适配器](https://docs.astrbot.app/platform/qqofficial/websockets.html)、LivingMemory 2.18.1 和一个已有当前会话的本人机器人私聊。本机来源和目标私聊须使用同一配置档案，并启用本插件及 LivingMemory。绑定模式支持兼容的 Gemini 或 OpenAI Chat Completions 配置。工具、强制唤醒前缀或自动模型回退等配置可能阻止绑定。
 
-## 外形、隐私和退出
+1. 点「绑定 QQ」，选择机器人实例，填入宿主会话信息里的完整私聊 UMO（`实例名:FriendMessage:会话标识`）。
+2. 核对机器人和私聊，点「获取配对口令」。在 120 秒内只向对应机器人私聊发送一次口令。请勿分享口令、截图或日志。一次绑定一个私聊，最长 30 天，换目标前先解除绑定。
+3. **同步默认关闭**。勾选「同步机器人回复到 QQ」后，机器人会尝试将本轮回复发回这个私聊。桌宠输入保留本机来源，不会以个人 QQ 身份代发，也不会把整个 QQ 消息列表搬到电脑上。每次处理一条，结果不明请先核对私聊，切勿补发。
 
-- 首次运行已内置六种动作。退出后，将可信的 `avatar.png` 放在本机固定磁盘上的 EXE 旁，重开即可覆盖。图片最大 4 MiB，宽高各不超过 2048 像素。普通 PNG 静态显示，1152 × 1248 专用于六列六行的 36 帧动作表。移走文件后重开恢复默认。
-- 本地通信通过 Windows 当前用户 DPAPI 保护的文件完成，不新增监听端口。请勿分享 `%LOCALAPPDATA%\GovernorDesk\PairedLocal` 下的状态或任何真实会话标识。同一系统用户下的软件属于信任边界。
-- 待本轮结束后退出。草稿只保留在内存中，退出会丢弃。卸载前先在桌宠解除绑定并确认成功。解绑不会删除宿主历史或撤回已提交的消息。
+独立模式不会向 QQ 同步。切回同一有效绑定时会恢复原同步选择。两种模式各有自己的会话历史，跨会话的长期记忆召回范围取决于宿主和记忆插件的配置。
 
-## 验证进度
+## 图片、语音与可选插件
 
-本版已在隔离桌面验证六种动作、草稿保留和自定义外形，并在原版隔离宿主验证插件安装及卸载。此前版本已验证独立会话和 QQ 文字回复。相同的图片发送代码用一张固定测试图完成了真实上传和消息受理。手机端最终显示待确认，模型生成图和真实语音尚未验收。
+- 独立模式支持文字。绑定模式下，具备对应能力的 Gemini 模型可以接收一张 PNG/JPEG 或一段已有的单声道 PCM16 WAV（8–48 kHz），单文件不超过 1 MiB。选取后附上文字并确认发送。客户端不录音。
+- 回复中的受支持图片可在桌宠查看，语音可点击播放。「本次语音回复」需要宿主启用语音合成。同步范围以勾选框的文字为准，实际送达受 QQ 平台权限和媒体限制影响。输入附件不会直接转发到 QQ，回复仍可能复述输入内容。
+- 绑定模式可在插件配置里单独允许上下文仪表盘 1.4.0 读取本轮上下文并统计用量，默认关闭。它的提醒只在桌宠显示。
+
+## 给噜咪换个造型
+
+退出客户端，把自己的 `avatar.png` 放到本机固定磁盘的 EXE 旁，再启动。移走文件并重开可恢复内置形象。PNG 最大 4 MiB，宽高各不超过 2048 像素。
+
+普通 PNG 静态显示。**1152 × 1248** 专用于六列六行的动作图集。每格 192 × 208 像素，从左到右逐行排入待机 6 帧、招呼 4 帧、思考 6 帧、工作 6 帧、小憩 6 帧、出错 8 帧。
+
+## 隐私与卸载
+
+本地通信使用 Windows 当前用户 DPAPI 保护的文件，不新增监听端口。同一 Windows 用户下的软件属于信任边界。请勿分享 `%LOCALAPPDATA%\GovernorDesk\PairedLocal` 下的状态或真实会话标识。附件和对话可能由宿主或服务商留存。
+
+等本轮处理结束后再退出，内存中的草稿会被丢弃。卸载前请先在桌宠解除绑定并确认成功。解绑不会删除宿主历史，也不会撤回已提交的消息。
+
+## 验证范围
+
+v0.4.7 在隔离桌面验证了六种动作、下一条草稿保留、静态和动态图集替换，并在隔离的原版宿主验证插件安装和卸载。此前版本已实测独立会话、共享私聊上下文和 QQ 文字回复。相同的图片发送代码使用一张固定测试图完成过真实上传及单独的消息受理。**手机端图片显示待确认，模型生成图及真实语音尚未验收。**
 
 ## 许可
 
-本仓库插件代码采用 [AGPL-3.0-or-later](LICENSE)。Copyright © 2026 BAsComahh。插件依赖独立安装的 AstrBot 和 [Python 软件包](requirements.txt)，依赖项各自适用原许可。
+技术标识保留为 `GovernorDesk/astrbot_plugin_pairedlocal`。[插件代码](LICENSE)采用 AGPL-3.0-or-later，Windows 客户端代码采用 MIT。Copyright © 2026 BAsComahh。AstrBot 和 [Python 依赖](requirements.txt)各自适用原许可。
 
-独立 Windows 客户端代码采用 MIT。内置图标和 36 帧角色图集只获准随客户端和配套源码使用和分发，不能据此单独分发或用于其他项目。详见[客户端与素材许可](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/download/v0.4.6-beta.1/CLIENT-LICENSE.txt)。
+图标、预览和 36 帧角色素材单独授权，仅供本产品及配套分发使用。详见[项目素材声明](ARTWORK.md)和[客户端许可](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/download/v0.4.7/CLIENT-LICENSE.txt)。[原 v0.4.6 Beta](https://github.com/BAsComahh/astrbot_plugin_pairedlocal/releases/tag/v0.4.6-beta.1) 仍可下载。
