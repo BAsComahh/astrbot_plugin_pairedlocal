@@ -5,20 +5,46 @@ import hashlib
 import os
 import json
 import secrets
+import stat
+
+from astrbot.api.star import StarTools
+from astrbot.core.utils.runtime_env import is_packaged_desktop_runtime
 import time
 from pathlib import Path
 
 ENTROPY=b"GovernorDesk/PairedLocal/1"
-ROOT=Path(os.environ["LOCALAPPDATA"])/"GovernorDesk"/"PairedLocal"
+ROOT = None
 
 def need(ok):
     if not ok:
         raise PermissionError("field check failed")
 
 def safe(p):
-    need(p.is_absolute() and p.resolve()==p and not p.is_symlink()
-         and not any(q.is_junction() or q.is_symlink() for q in p.parents))
+    # Check in parent-first order, before following any directory links.
+    need(p.is_absolute() and ".." not in p.parts and len(p.drive) == 2 and p.drive[1] == ":")
+    for item in (*reversed(p.parents), p):
+        try:
+            attrs = item.lstat().st_file_attributes
+        except FileNotFoundError:
+            break
+        need(not attrs & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    need(p.resolve() == p)
     return p
+
+
+def plugin_directory(name):
+    # 4.30.5 creates the directory and resolves links in get_data_dir.
+    # Check the original path first, then require the official result to match.
+    base = os.environ.get("ASTRBOT_ROOT")
+    if not base:
+        base = Path.home() / ".astrbot" if is_packaged_desktop_runtime() else Path.cwd()
+    base = Path(base)
+    need(base.is_absolute() and len(base.drive) == 2 and base.drive[1] == ":")
+    need(ct.WinDLL("kernel32.dll").GetDriveTypeW(ct.c_wchar_p(base.anchor)) == 3)
+    expected = safe(base / "data" / "plugin_data" / name)
+    actual = StarTools.get_data_dir(name)
+    need(actual == expected and safe(expected).is_dir())
+    return actual
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -46,6 +72,7 @@ def dp(raw, encrypt, tag=ENTROPY):
 
 
 def path(name):
+    need(ROOT is not None)
     return safe(ROOT/(name+".bin"))
 
 
@@ -91,9 +118,10 @@ def publish(tmp, name):
     tmp.replace(path(name))
 
 
-def lock_host():
+def lock_host(name):
     import msvcrt
-    safe(ROOT).mkdir(parents=True,exist_ok=True)
+    global ROOT
+    ROOT = plugin_directory(name)
     file=path("host-lock").open("a+b")
     try:
         file.seek(0)

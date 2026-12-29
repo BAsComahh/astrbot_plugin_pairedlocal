@@ -179,7 +179,7 @@ class PairedLocal(Star):
     async def initialize(self):
         global _owner
         need(__version__ == "4.30.5" and _owner is None)
-        self.lease = lock_host()
+        self.lease = lock_host(NAME)
         self.solo = Solo(self, SOURCE, NAME, plain)
         try:
             self.local = Local(self.context.get_event_queue())

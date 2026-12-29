@@ -1,7 +1,7 @@
 name: astrbot_plugin_pairedlocal
 display_name: Rumi DeskPaw
 author: GovernorDesk
-version: "v0.4.7"
+version: "v0.4.8"
 desc: 噜咪·你的 AstrBot 桌宠。配合 Windows x64 客户端独立聊天，或绑定自己的官方 QQ 机器人私聊，按需同步机器人回复。
 repo: https://github.com/BAsComahh/astrbot_plugin_pairedlocal
 support_platforms:
