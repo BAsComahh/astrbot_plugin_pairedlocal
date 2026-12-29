@@ -22,7 +22,7 @@ from astrbot.core.star.star_handler import EventType, star_handlers_registry
 from astrbot.core.utils.active_event_registry import active_event_registry
 from astrbot.core.utils.session_waiter import USER_SESSIONS
 from astrbot.core.utils.plugin_scope import current_plugin_id
-from . import media, pairing, routing, scoped, wire
+from . import media, onebot, pairing, routing, scoped, wire
 from .replies import TextDelivery
 from .solo import IndependentInput, Solo
 from .receipt import Verifier, Address
@@ -138,13 +138,17 @@ class Exact(filter.CustomFilter):
                 return False
             return True
         # A reserved pairing command, never use a normal chat message as consent.
-        if owner is None or owner.dead or type(event) is not QQOfficialMessageEvent or not event.is_private_chat():
+        if owner is None or owner.dead or type(event) not in (QQOfficialMessageEvent, onebot.AiocqhttpMessageEvent) or not event.is_private_chat():
             return False
         if owner.phase not in ("pairing","bound","busy","unknown") or not owner.umo:
             return False
         if event.unified_msg_origin != owner.umo:
             return False
         adapter = owner.context.get_platform_inst(owner.umo.split(":")[0])
+        if type(event) is onebot.AiocqhttpMessageEvent:
+            return (onebot.target(owner.umo) and onebot.adapter(adapter) and event.bot is adapter.get_client()
+                    and event.get_sender_id() == owner.umo.split(":")[2]
+                    and PAIR.fullmatch(event.message_str) is not None)
         return (type(adapter) is QQOfficialPlatformAdapter and event.bot is adapter.client
                 and event.get_sender_id() == owner.umo.split(":")[2]
                 and PAIR.fullmatch(event.message_str) is not None)
@@ -162,7 +166,7 @@ class PairedLocal(Star):
         self.lease = self.worker = self.pending = self.active = self.challenge = None
         self.dead = False
         self.phase = "unbound"
-        self.grant = None
+        self.grant = self.channel = None
         self.umo = self.code = self.rid = self.error = self.answer = ""
         self.epoch = secrets.token_hex(16)
         self.slot = secrets.token_hex(16)
@@ -189,7 +193,10 @@ class PairedLocal(Star):
             elif path("binding").exists():
                 try:
                     grant = load("binding")
-                    need(TARGET.fullmatch(grant["umo"]) and grant["id"] and grant["scope"])
+                    platform = grant.get("platform", "qq_official")
+                    need(grant["id"] and grant["scope"] and (
+                        (platform == "qq_official" and TARGET.fullmatch(grant["umo"]))
+                        or (platform == onebot.PLATFORM and onebot.target(grant["umo"]))))
                     need(re.fullmatch("local-[0-9a-f]{32}", grant["device"]) and grant["proof"])
                     self.route = grant.get("route", {"kind": routing.GOOGLE, "model": routing.LEGACY})
                     self.grant = grant
@@ -218,18 +225,30 @@ class PairedLocal(Star):
     def bot_choices(self):
         # Instance IDs only. No account details or conversation enumeration.
         try:
-            ids = [p.meta().id for p in self.context.platform_manager.platform_insts
-                   if type(p) is QQOfficialPlatformAdapter and p.meta().name == "qq_official"]
-            return sorted({i for i in ids if isinstance(i, str) and re.fullmatch(r"[^:\s\x00-\x1f]{1,80}", i)
-                           and ids.count(i) == 1})[:32]
+            platforms = list(self.context.platform_manager.platform_insts)
+            ids = [p.meta().id for p in platforms]
+            bots, ob = [], []
+            for p, name in zip(platforms, ids):
+                if not (isinstance(name, str) and re.fullmatch(r"[^:\s\x00-\x1f]{1,80}", name)
+                        and ids.count(name) == 1):
+                    continue
+                if onebot.adapter(p):
+                    ob.append(name)
+                elif type(p) is QQOfficialPlatformAdapter and p.meta().name == "qq_official":
+                    bots.append(name)
+            choices = sorted(bots + ob)[:32]
+            return choices, [name for name in choices if name in ob]
         except Exception:
-            return []
+            return [], []
 
     def write(self):
-        save("state", dict(host=self.epoch,slot=self.slot,phase=self.phase,bots=self.bot_choices(),
+        bots, ob = self.bot_choices()
+        is_ob = onebot.target(self.umo)
+        save("state", dict(host=self.epoch,slot=self.slot,phase=self.phase,bots=bots,onebot_bots=ob,
+            platform=onebot.PLATFORM if is_ob else "qq_official",
             grant_until=self.grant["until"] if self.grant else 0,
             binding=self.grant["id"] if self.grant else "", label=self.umo.split(":")[0],
-            model_label=routing.label(self.route) if self.grant or self.code else "", media_v=1, media_mirror_v=1,
+            model_label=routing.label(self.route) if self.grant or self.code else "", media_v=int(not is_ob), media_mirror_v=int(not is_ob),
             reply_media=self.reply_media if self.answer else None, media_warning=self.media_warning if self.answer else "",
             code=self.code, last=self.rid, error=self.error, reply=self.answer,
             quoted=self.quoted if self.answer else False, notice=self.notice if self.answer else "",
@@ -256,7 +275,7 @@ class PairedLocal(Star):
         self.cancel()
         self.route = self.reply_media = None
         self.media_warning = ""
-        self.grant = self.challenge = None
+        self.grant = self.challenge = self.channel = None
         self.mirror_status = "off"
         self.mirror_detail = {}
         self.umo = self.code = self.answer = self.error = self.rid = self.notice = ""
@@ -387,17 +406,26 @@ class PairedLocal(Star):
 
     async def arm(self, binding):
         ctx = self.context
-        with self.gate("QQ_ADAPTER"):
+        is_ob = onebot.target(self.umo)
+        self.channel = None
+        with self.gate("ONEBOT_LINK" if is_ob else "QQ_ADAPTER"):
             self.qq, = (p for p in ctx.platform_manager.platform_insts if p.meta().id == self.umo.split(":")[0])
-            need(type(self.qq) is QQOfficialPlatformAdapter and self.qq.meta().name == "qq_official")
+            if is_ob:
+                need(onebot.adapter(self.qq))
+            else:
+                need(type(self.qq) is QQOfficialPlatformAdapter and self.qq.meta().name == "qq_official")
         with self.gate("CID"):
             self.cid = await ctx.conversations.get_curr_conversation_id(self.umo)
             need(self.cid)
+        if is_ob:
+            with self.gate("ONEBOT_LINK"):
+                self.channel = onebot.Channel(self.qq, self.umo, self.cid)
         with self.gate("BINDING_SCOPE"):
-            self.address = Address(self.cid,self.qq.meta().id,self.qq.appid,"qq_official",self.umo.split(":")[2],self.umo)
+            self.address = self.channel.address if self.channel else Address(
+                self.cid,self.qq.meta().id,self.qq.appid,"qq_official",self.umo.split(":")[2],self.umo)
             self.scope = pairing._scope(self.address).decode()
             if binding:
-                need(self.scope == binding["scope"])
+                need(self.scope == binding["scope"] and self.address.platform == binding.get("platform", "qq_official"))
         with self.gate("LM_REGISTRATION"):
             self.lm, = (s for s in ctx.get_all_stars() if s.root_dir_name == LM)
             need(self.lm.activated and self.lm.initialized and self.lm.version.lstrip("v") == "2.18.1"
@@ -417,6 +445,13 @@ class PairedLocal(Star):
             self.persona = await self.persona_check()
             if binding:
                 need(list(self.persona) == binding["persona"])
+        if self.channel:
+            with self.gate("ONEBOT_LINK"):
+                await self.channel.login()
+                need(await ctx.conversations.get_curr_conversation_id(self.umo) == self.cid
+                     and ctx.get_platform_inst(self.address.instance) is self.qq
+                     and not self.dead and not path("revoke").exists() and (not binding or self.valid()))
+                self.channel.current()
         with self.gate("SESSION_BUSY"):
             need(not active_event_registry._events.get(self.umo) and not self.runtime.active_turn(self.umo))
 
@@ -429,7 +464,7 @@ class PairedLocal(Star):
     async def persona_check(self):
         # Compare selected persona in memory. No history export or prompt logging.
         ids = []
-        for name in ("qq_official","paired_local"):
+        for name in (self.address.platform,"paired_local"):
             identity, prompt, _ = await self.context.persona_manager.resolve_selected_persona(
                 umo=self.umo,platform_name=name)
             need(identity and prompt and prompt["name"] == identity)
@@ -449,9 +484,16 @@ class PairedLocal(Star):
             need(self.phase == "pairing" and self.challenge is event and self.code
                  and not self.dead and not path("revoke").exists()
                  and self.start <= time.time() < self.deadline and time.monotonic()<self.pair_limit
-                 and type(event) is QQOfficialMessageEvent and event.role in ("member","admin")
-                 and event.bot is self.qq.client and event.get_sender_id() == self.address.user_openid
-                 and event.message_str == self.code)
+                 and event.role in ("member","admin") and event.message_str == self.code)
+            if self.channel:
+                with self.gate("ONEBOT_PROOF"):
+                    self.channel.incoming(event, self.code, self.start)
+            else:
+                need(type(event) is QQOfficialMessageEvent and event.bot is self.qq.client
+                     and event.get_sender_id() == self.address.user_openid)
+        if self.channel:
+            with self.gate("ONEBOT_LINK"):
+                self.channel.current()
         need(event._execution_active and current_message_event.get() is event
              and event.unified_msg_origin == self.umo and event.event_kind == "message"
              and active_event_registry._events.get(self.umo) == {event}
@@ -459,9 +501,14 @@ class PairedLocal(Star):
              and not event.get_extra("handlers_parsed_params")
              and self.context.conversations.session_conversations.get(self.umo) == self.cid
              and self.context.get_platform_inst(self.address.instance) is self.qq
-             and self.qq.appid == self.address.app_id and self.lm.activated and self.lm.initialized)
+             and (self.channel is not None or self.qq.appid == self.address.app_id) and self.lm.activated and self.lm.initialized)
 
     async def witness(self, event):
+        if self.channel:
+            with self.gate("ONEBOT_PROOF"):
+                self.proof = await self.channel.prove(event, self.code, self.start, lambda: self.check(event),
+                                                      self.seen, self.scope)
+            return
         a = self.address
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         public = key.public_key()
@@ -504,7 +551,7 @@ class PairedLocal(Star):
             await self.verify_provider(event)
             self.check(event)
             now = int(time.time())
-            grant = dict(umo=self.umo, scope=self.scope, id=secrets.token_hex(16),
+            grant = dict(umo=self.umo, scope=self.scope, platform=self.address.platform, id=secrets.token_hex(16),
                          start=now,until=now+30*86400,provider=self.provider.meta().id,route=self.route,
                          device=self.local.device,persona=list(self.persona),proof=self.proof)
             need(not path("binding").exists())
@@ -527,7 +574,7 @@ class PairedLocal(Star):
         if type(event) is IndependentInput:
             self.solo.admit(event)
             return
-        if type(event) is QQOfficialMessageEvent:
+        if type(event) in (QQOfficialMessageEvent, onebot.AiocqhttpMessageEvent):
             event.stop_event()
             await self.confirm(event)
             return
@@ -637,7 +684,7 @@ class PairedLocal(Star):
             indexes = [i for i,p in enumerate(chain.chain) if type(p) is not Plain]
             need(all(type(chain.chain[i]) in kinds for i in indexes))
             picture = None
-            if len(indexes) == 1 and type(chain.chain[indexes[0]]) is Image:
+            if not self.channel and len(indexes) == 1 and type(chain.chain[indexes[0]]) is Image:
                 try:
                     picture = media.inline_image(chain.chain[indexes[0]])
                 except ValueError:
@@ -750,6 +797,7 @@ class PairedLocal(Star):
         self.answer_until=time.monotonic()+60
         self.phase="unknown" if uncertain else ("bound" if self.grant else "unbound")
         if not self.grant:
+            self.channel = None
             self.umo=self.code=""
         self.write()
         if not uncertain:
@@ -782,7 +830,7 @@ class PairedLocal(Star):
                 with self.gate("TARGET"):
                     need(self.phase=="unbound" and not self.grant and not path("binding").exists())
                     self.umo=req["text"]
-                    need(TARGET.fullmatch(self.umo))
+                    need(TARGET.fullmatch(self.umo) or onebot.target(self.umo))
                 await self.arm(None)
                 need(not path("revoke").exists())
                 self.code="GD配对-"+secrets.token_hex(6).upper()
@@ -827,6 +875,10 @@ class PairedLocal(Star):
 
     async def prepare_media(self, req):
         self.attachment = self.speech = self.input_key = self.media_permit = None
+        if self.channel:
+            with self.gate("ONEBOT_TEXT_ONLY"):
+                need("media" not in req and "speak" not in req and not req.get("mirror_media"))
+            return
         # Earlier clients consented to text only. A live per-turn permit plus
         # this explicit extension are both required for any upload.
         if req.get("mirror") is True and req.get("mirror_media") is True:
@@ -921,6 +973,8 @@ class PairedLocal(Star):
                     and self.lm.activated and self.lm.initialized):
                 return False
             self.policy()
+            if self.channel:
+                self.channel.current()
             return wire.permitted(rid)
 
         async def recheck():
@@ -934,6 +988,9 @@ class PairedLocal(Star):
             if not await recheck():
                 return
         except Exception:
+            return
+        if self.channel:
+            self.mirror_status = await self.channel.mirror(answer, allowed)
             return
         if payload is None:
             try:
