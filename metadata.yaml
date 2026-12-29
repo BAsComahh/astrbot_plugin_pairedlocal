@@ -1,0 +1,8 @@
+name: astrbot_plugin_pairedlocal
+display_name: 大总督 · 本地会话
+author: GovernorDesk
+version: "v0.4.6"
+desc: Windows x64 桌宠，需同机同账户的配套客户端。可独立文字聊天，或用 LivingMemory 2.18.1 配对一个官方 QQ 私聊并按需同步机器人回复。同步默认关闭。
+support_platforms:
+  - qq_official
+astrbot_version: "==4.30.5"

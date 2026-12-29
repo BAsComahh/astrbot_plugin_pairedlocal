@@ -1,0 +1,6 @@
+# Same requirements as stock AstrBot 4.30.5 on Windows.
+aiohttp>=3.11.18
+cryptography>=44.0.3
+pillow>=11.2.1
+qq-botpy==1.2.1
+silk-python>=0.2.6
