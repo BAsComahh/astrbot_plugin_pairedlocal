@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>启动噜咪 · Rumi DeskPaw</title>
+<style>
+:root{color-scheme:light dark;--ink:#342f35;--muted:#635e67;--bg:#faf7f1;--card:#fff;--line:#e7e2db;--accent:#14685d;--hint:#eaf5ef;--bad:#9c3024}
+@media(prefers-color-scheme:dark){:root{--ink:#fcf5ed;--muted:#c6bdba;--bg:#202323;--card:#2a2f2e;--line:#454c49;--accent:#97e2c9;--hint:#223f38;--bad:#ffb0a6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:680px;margin:clamp(12px,5vh,58px) auto;padding:0 14px}
+section{padding:clamp(16px,4vw,32px);border:1px solid var(--line);background:var(--card);border-radius:22px}
+header{display:flex;align-items:center;gap:16px;margin-bottom:15px}
+img{width:clamp(62px,13vw,94px);height:auto;border-radius:22%}
+h1{font-size:clamp(23px,5vw,30px);line-height:1.3;margin:4px 0}
+small{font-size:13px;font-weight:600;color:var(--accent)}
+p{margin:8px 0}
+a{color:var(--accent)}
+#download{display:block;padding:12px 16px;margin:18px 0 9px;font-size:18px;font-weight:650;text-align:center;background:#116659;color:white;border-radius:12px;text-decoration:none}
+#download:hover{background:#074c43}
+:is(a,input,summary,button):focus-visible{outline:3px solid #d98a2d;outline-offset:3px}
+.muted,details,footer{color:var(--muted);font-size:14px}
+strong,summary{color:var(--ink)}
+code{font-family:Consolas,monospace;font-size:14px;overflow-wrap:anywhere;user-select:all}
+.box{padding:12px 15px;background:var(--hint);border-radius:12px;margin:18px 0}
+.box p{margin:3px 0}
+details{padding:12px 0;border-top:1px solid var(--line)}
+summary{font-weight:600;cursor:pointer}
+input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%}
+#match{font-weight:bold;color:var(--accent)}
+#match.bad{color:var(--bad)}
+footer{text-align:center;padding:12px}
+</style>
+</head>
+<body>
+<main>
+<section>
+<header>
+<img src="./logo.png" width="94" height="94" alt="">
+<div><small>Rumi DeskPaw　v0.4.10</small><h1>启动噜咪</h1>给我留个小桌角吧！</div>
+</header>
+<p>桌宠已随插件安装。把它保存到电脑上，双击就能见面。</p>
+<p class="muted">请用运行 AstrBot 4.30.5 的同一台 Windows x64 电脑和同一个 Windows 用户。</p>
+<a id="download" href="./Rumi-DeskPaw-0.4.10-win-x64.exe" download="Rumi-DeskPaw-0.4.10-win-x64.exe" rel="noreferrer" referrerpolicy="no-referrer">↓　保存噜咪客户端 · Windows x64</a>
+<p class="muted">来自本机插件 · 2.4 MiB · 无需访问 GitHub · <a href="./CLIENT-LICENSE.txt" download="CLIENT-LICENSE.txt" rel="noreferrer">客户端许可</a></p>
+<div class="box">
+<p><strong>保存后，双击打开</strong> <code>Rumi-DeskPaw-0.4.10-win-x64.exe</code></p>
+<p>在弹出的聊天窗选「不绑定 · 独立聊天」就能开始。下次直接打开这个文件。</p>
+</div>
+<p class="muted">客户端未签名。请保留 Windows 安全保护，打开前可在下方核对文件。</p>
+<details id="verify"><summary>打开前核对文件</summary>
+<p>选择刚下载的 EXE，与本版的 SHA-256 比对。文件只在浏览器内读取，不会上传或运行。</p>
+<input type="file" id="file" accept=".exe" aria-label="选择已下载的噜咪客户端">
+<p id="match" role="status" aria-live="polite"></p>
+<code id="digest">993a31859ffa27bd4905de8fdf2b177b110805bcff2ff495cc32060af571f53a</code>
+</details>
+<details><summary>点了没有下载？</summary>
+<p>先看浏览器的下载列表。若页面过期，请从「扩展功能」重新打开本页。请勿复制或分享带临时授权的下载地址。</p>
+<p>若内置窗口不支持下载，可在本机 AstrBot 根目录打开下列文件夹，把同名 EXE 和许可文件复制到自己的目录，再核对文件。</p>
+<code>data\plugins\astrbot_plugin_pairedlocal\views\start</code>
+<p>若系统提示风险，请停止并核实来源，不要关闭保护。</p>
+</details>
+<details><summary>用的是远程宿主、容器或自定义目录？</summary>
+<p>桌宠通过本机用户加密的文件通信，无法从 VPS、容器或另一台电脑连接。请将插件和 AstrBot 原生安装在同一台 Windows x64 电脑上。</p>
+<p>自定义安装请在客户端快捷方式的目标末尾追加 <code> --astrbot-root "宿主根目录的绝对路径"</code>，指向包含 data 的文件夹。启动前请先启用插件并退出旧客户端。</p>
+</details>
+</section>
+<footer>打开此页不会下载或运行程序。</footer>
+</main>
+<script>
+const file = document.querySelector('#file');
+const statusText = document.querySelector('#match');
+file.addEventListener('change', async () => {
+  const item = file.files[0];
+  statusText.className = 'bad';
+  statusText.textContent = '';
+  if (!item) return;
+  if (item.size !== 2489856 || !/\.exe$/i.test(item.name)) {
+    statusText.textContent = '文件与本版不符，请勿运行。';
+    return;
+  }
+  try {
+    const hash = await crypto.subtle.digest('SHA-256', await item.arrayBuffer());
+    if (file.files[0] !== item) return;
+    const hex = Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2,'0')).join('');
+    const match = hex === document.querySelector('#digest').textContent;
+    statusText.className = match ? '' : 'bad';
+    statusText.textContent = match ? '文件与本版一致。' : '校验失败，请勿运行。';
+  } catch {
+    if (file.files[0] === item) statusText.textContent = '当前浏览器无法校验，请用系统工具核对下方 SHA-256。';
+  }
+});
+</script>
+</body>
+</html>
