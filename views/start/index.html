@@ -39,14 +39,14 @@ footer{text-align:center;padding:12px}
 <section>
 <header>
 <img src="./logo.png" width="94" height="94" alt="">
-<div><small>Rumi DeskPaw　v0.4.11</small><h1>启动噜咪</h1>给我留个小桌角吧！</div>
+<div><small>Rumi DeskPaw　v0.4.12</small><h1>启动噜咪</h1>给我留个小桌角吧！</div>
 </header>
 <p>桌宠已随插件安装。把它保存到电脑上，双击就能见面。</p>
 <p class="muted">请用运行 AstrBot 4.30.5 的同一台 Windows x64 电脑和同一个 Windows 用户。</p>
-<a id="download" href="./Rumi-DeskPaw-0.4.11-win-x64.exe" download="Rumi-DeskPaw-0.4.11-win-x64.exe" rel="noreferrer" referrerpolicy="no-referrer">↓　保存噜咪客户端 · Windows x64</a>
+<a id="download" href="./Rumi-DeskPaw-0.4.12-win-x64.exe" download="Rumi-DeskPaw-0.4.12-win-x64.exe" rel="noreferrer" referrerpolicy="no-referrer">↓　保存噜咪客户端 · Windows x64</a>
 <p class="muted">来自本机插件 · 12.2 MiB · 无需访问 GitHub · <a href="./CLIENT-LICENSE.txt" download="CLIENT-LICENSE.txt" rel="noreferrer">客户端许可</a></p>
 <div class="box">
-<p><strong>保存后，双击打开</strong> <code>Rumi-DeskPaw-0.4.11-win-x64.exe</code></p>
+<p><strong>保存后，双击打开</strong> <code>Rumi-DeskPaw-0.4.12-win-x64.exe</code></p>
 <p>在弹出的聊天窗选「不绑定 · 独立聊天」就能开始。下次直接打开这个文件。</p>
 </div>
 <p class="muted">客户端未签名。请保留 Windows 安全保护，打开前可在下方核对文件。</p>
@@ -54,7 +54,7 @@ footer{text-align:center;padding:12px}
 <p>选择刚下载的 EXE，与本版的 SHA-256 比对。文件只在浏览器内读取，不会上传或运行。</p>
 <input type="file" id="file" accept=".exe" aria-label="选择已下载的噜咪客户端">
 <p id="match" role="status" aria-live="polite"></p>
-<code id="digest">0e058bd02770bb151a218443839f28b7a9c8fc9f1054b21fbe6e20e9bf80f334</code>
+<code id="digest">55bc0ee8e7bd429052b4eed65a67eec90d2b01ef5e9d5e1e1e532188ee238e2f</code>
 </details>
 <details><summary>点了没有下载？</summary>
 <p>先看浏览器的下载列表。若页面过期，请从「扩展功能」重新打开本页。请勿复制或分享带临时授权的下载地址。</p>
@@ -77,7 +77,7 @@ file.addEventListener('change', async () => {
   statusText.className = 'bad';
   statusText.textContent = '';
   if (!item) return;
-  if (item.size !== 12756480 || !/\.exe$/i.test(item.name)) {
+  if (item.size !== 12765696 || !/\.exe$/i.test(item.name)) {
     statusText.textContent = '文件与本版不符，请勿运行。';
     return;
   }

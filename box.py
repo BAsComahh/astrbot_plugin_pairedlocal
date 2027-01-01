@@ -32,6 +32,47 @@ def safe(p):
     return p
 
 
+def _check_dacl(adv, dacl):
+    need(dacl.value and adv.IsValidAcl(dacl))
+    # ACL.AceCount follows the revision, reserved byte and size.
+    count = w.WORD.from_address(dacl.value + 4).value
+    for index in range(count):
+        ace = ct.c_void_p()
+        need(adv.GetAce(dacl, index, ct.byref(ace)))
+        kind, flags = ct.string_at(ace, 2)
+        if kind not in (0, 5, 9, 11):  # allow, object allow and callback forms
+            continue
+        if flags & 8 and not flags & 1:  # inherit-only, not inherited by files
+            continue
+        mask = w.DWORD.from_address(ace.value + 4).value
+        if not mask & 0x500D0156:  # generic all/write, ACL, owner, delete, file writes
+            continue
+        offset = 8
+        if kind in (5, 11):
+            obj = w.DWORD.from_address(ace.value + 8).value
+            offset = 12 + 16 * ((obj & 3).bit_count())
+        size = w.WORD.from_address(ace.value + 2).value
+        need(offset + 8 <= size)
+        sid = ct.c_void_p(ace.value + offset)
+        need(adv.IsValidSid(sid) and offset + adv.GetLengthSid(sid) <= size)
+        # Everyone, Authenticated Users, built-in Users and Guests.
+        if any(adv.IsWellKnownSid(sid, group) for group in (1, 17, 27, 28)):
+            raise PermissionError("IPC directory has broad write grants")
+
+
+def _check_mailbox_acl(directory):
+    """Reject common broad write grants at startup. Never rewrite a user's ACL."""
+    adv = ct.WinDLL("advapi32.dll")
+    dacl, descriptor = ct.c_void_p(), ct.c_void_p()
+    # SE_FILE_OBJECT, DACL_SECURITY_INFORMATION. Descriptor owns the returned ACL.
+    need(adv.GetNamedSecurityInfoW(ct.c_wchar_p(str(directory)), 1, 4, None, None,
+                                   ct.byref(dacl), None, ct.byref(descriptor)) == 0)
+    try:
+        _check_dacl(adv, dacl)
+    finally:
+        ct.WinDLL("kernel32.dll").LocalFree(descriptor)
+
+
 def plugin_directory(name):
     # 4.30.5 creates the directory and resolves links in get_data_dir.
     # Check the original path first, then require the official result to match.
@@ -44,6 +85,7 @@ def plugin_directory(name):
     expected = safe(base / "data" / "plugin_data" / name)
     actual = StarTools.get_data_dir(name)
     need(actual == expected and safe(expected).is_dir())
+    _check_mailbox_acl(actual)
     return actual
 
 def digest(data):
@@ -80,10 +122,29 @@ def limit(name):
     return 2 * 1024 * 1024 if name in ("state", "request", "work") else 65536
 
 
+def _regular(p, expected):
+    info = safe(p).lstat()
+    need(stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+         and info.st_ino and os.path.samestat(info, expected))
+
+
+def _opened(p, stream):
+    info = os.fstat(stream.fileno())
+    need(stat.S_ISREG(info.st_mode) and info.st_nlink == 1)
+    _regular(p, info)
+    return info
+
+
 def load(name):
-    with path(name).open("rb") as f:
-        raw=f.read(limit(name)+1)
-    need(0<len(raw)<=limit(name))
+    p = path(name)
+    before = p.lstat()
+    with p.open("rb") as f:
+        current = _opened(p, f)
+        need(os.path.samestat(before, current) and 0 < current.st_size <= limit(name))
+        raw = f.read(limit(name) + 1)
+        after = os.fstat(f.fileno())
+        need(after.st_nlink == 1 and after.st_size == len(raw) == current.st_size
+             and after.st_mtime_ns == current.st_mtime_ns)
     obj=json.loads(dp(raw,False).decode("utf8"))
     need(isinstance(obj,dict))
     return obj
@@ -93,28 +154,38 @@ def save(name,obj):
     data=dp(json.dumps(obj,ensure_ascii=False,separators=(",",":")).encode("utf8"),True)
     need(len(data)<=limit(name))
     tmp=path("new-"+secrets.token_hex(8))
+    created = None
     try:
         with tmp.open("xb") as f:
+            created = _opened(tmp, f)
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        publish(tmp, name)
+        publish(tmp, name, created)
+        created = None
     finally:
-        tmp.unlink(missing_ok=True)
+        if created is not None:
+            try:
+                _regular(tmp, created)
+                tmp.unlink()
+            except FileNotFoundError:
+                pass
 
 
-def publish(tmp, name):
+def publish(tmp, name, created):
     # Windows MoveFileEx may reject an open destination despite FILE_SHARE_DELETE.
     # Only republish a completed UI snapshot. Never retry a request, grant or send.
     if name in ("state", "solo-state"):
         for pause in (0.002, 0.008):
             try:
+                _regular(tmp, created)
                 tmp.replace(path(name))
                 return
             except PermissionError as ex:
                 if getattr(ex, "winerror", None) not in (5, 32):
                     raise
                 time.sleep(pause)
+    _regular(tmp, created)
     tmp.replace(path(name))
 
 
@@ -122,8 +193,10 @@ def lock_host(name):
     import msvcrt
     global ROOT
     ROOT = plugin_directory(name)
-    file=path("host-lock").open("a+b")
+    p = path("host-lock")
+    file = p.open("a+b")
     try:
+        _opened(p, file)
         file.seek(0)
         msvcrt.locking(file.fileno(),msvcrt.LK_NBLCK,1)
         return file

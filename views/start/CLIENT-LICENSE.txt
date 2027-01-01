@@ -1,4 +1,4 @@
-Rumi DeskPaw Windows client v0.4.11
+Rumi DeskPaw Windows client v0.4.12
 Code and artwork have separate permissions.
 
 1. Client code (C#, XAML and build script)

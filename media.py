@@ -20,12 +20,22 @@ def _check(ok):
         raise ValueError("Invalid media")
 
 
+def _png_size(raw):
+    # Reject before Pillow reads chunks. The decoder still verifies the file.
+    _check(33 <= len(raw) <= LIMIT and raw[:16] == b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
+    size = struct.unpack_from(">II", raw, 16)
+    _check(min(size) > 0 and max(size) <= 4096)
+    return size
+
+
 def _png(raw, out):
+    size = _png_size(raw)
     _check(raw.endswith(b"\0\0\0\0IEND\xaeB\x60\x82"))
     with Image.open(io.BytesIO(raw), formats=["PNG"]) as pic:
-        _check(max(pic.size) <= 4096 and pic.n_frames == 1 and not pic.is_animated)
+        _check(pic.size == size and pic.n_frames == 1 and not pic.is_animated)
         pic.verify()
     with Image.open(io.BytesIO(raw), formats=["PNG"]) as pic:
+        _check(pic.size == size)
         mode = "RGBA" if "A" in pic.getbands() or "transparency" in pic.info else "RGB"
         clean = pic.convert(mode)
         clean.info.clear()
@@ -84,8 +94,9 @@ def fingerprint(content):
         # Both sides passed through _wav: canonical PCM16 with no arbitrary chunks.
         return "audio", hashlib.sha256(raw).digest()
     _check(content["kind"] == "image")
+    size = _png_size(raw)
     with Image.open(io.BytesIO(raw), formats=["PNG"]) as pic:
-        _check(max(pic.size) <= 4096)
+        _check(pic.size == size)
         digest = hashlib.sha256()
         for top in range(0, pic.height, 128):
             strip = pic.crop((0, top, pic.width, min(top + 128, pic.height)))

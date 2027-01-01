@@ -1,7 +1,7 @@
 name: astrbot_plugin_pairedlocal
 display_name: Rumi DeskPaw
 author: GovernorDesk
-version: "v0.4.11"
+version: "v0.4.12"
 desc: 噜咪·你的 AstrBot 桌宠。已含 Windows 客户端，点插件卡片的显示器图标保存到本机。给我留个小桌角吧！你忙的时候我就抱着枕头打个盹，想聊天了，点我一下就好。
 repo: https://github.com/BAsComahh/astrbot_plugin_pairedlocal
 support_platforms:
