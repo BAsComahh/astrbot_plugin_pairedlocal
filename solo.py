@@ -12,7 +12,8 @@ from astrbot.core.star.filter.command import CommandFilter
 from astrbot.core.star.filter.command_group import CommandGroupFilter
 from astrbot.core.star.star_handler import EventType, star_handlers_registry
 from astrbot.core.utils.active_event_registry import active_event_registry
-from astrbot.core.utils.session_waiter import USER_SESSIONS
+from . import access
+from .box import Snapshot
 
 from .box import load, need, path, save
 
@@ -94,6 +95,7 @@ class Solo:
         self.sid = self.rid = self.answer = self.error = ""
         self.task = self.pending = self.cid = None
         self.last_write = self.until = 0
+        self.snapshot = Snapshot(STATE, WORK)
         self.phase = "bound"
 
     def start(self):
@@ -105,10 +107,10 @@ class Solo:
             if path(WORK).exists() or path(REQUEST).exists():
                 self.phase, self.error = "unknown", "INTERRUPTED"
                 path(REQUEST).unlink(missing_ok=True)
-            self.write()
         except Exception:
             self.phase, self.error = "unknown", "SOLO_STORAGE"
             self.sid = ""
+        self.snapshot.publish(self)
 
     def write(self):
         save(STATE, dict(host=self.epoch, slot=self.slot, binding=self.sid, phase=self.phase,
@@ -191,13 +193,8 @@ class Solo:
         ctx = self.owner.context
         cfg = ctx.get_config(umo=self.source)
         settings = cfg["platform_settings"]
-        blocked = {str(x).strip() for x in settings.get("id_blacklist") or []}
-        if self.source in blocked:
+        if not access.permits(settings, self.source):
             return "LOCAL_NOT_ALLOWED"
-        if settings["enable_id_white_list"]:
-            allowed = {str(x).strip() for x in settings["id_whitelist"]} - {""}
-            if allowed and self.source not in allowed:
-                return "LOCAL_NOT_ALLOWED"
         plugins = cfg.get("plugin_set", ["*"])
         if ("*" not in plugins and self.name not in plugins) or self.name in cfg.get("disabled_plugins", []):
             return "PLUGIN_DISABLED"
@@ -206,7 +203,10 @@ class Solo:
                 or text.startswith(("/", "!", "／", "GD配对-"))
                 or any(p and text.startswith(p) for p in cfg["wake_prefix"])):
             return "TEXT_ONLY"
-        if self.owner.phase in ("busy", "pairing") or USER_SESSIONS:
+        conflict = access.conflict(self.source)
+        if conflict:
+            return conflict
+        if self.owner.phase in ("busy", "pairing"):
             return "SESSION_BUSY"
         if any(p.meta().id == self.owner.local.meta().id for p in ctx.platform_manager.platform_insts):
             return "SOLO_COLLISION"
@@ -232,10 +232,15 @@ class Solo:
         if (self.owner.dead or active_event_registry._events.get(self.source)
                 or ctx.agent._runtimes["astrbot"].active_turn(self.source)):
             return "SESSION_BUSY"
+        conflict = access.conflict(self.source)
+        if conflict:
+            return conflict
         self.pending = event = IndependentInput(self, text)
         try:
             self.owner.local.commit_event(event)
             while not event.entered or event._execution_active:
+                if not event.entered and event.is_stopped() and not event._execution_active:
+                    return "HOST_STOPPED"
                 await asyncio.sleep(.04)
             if event.failed or not event.admitted:
                 if not event.waited:
@@ -275,13 +280,21 @@ class Solo:
         else:
             path(REQUEST).rename(path(WORK))
             self.phase, self.error = "busy", ""
-            self.write()
+            if not self.snapshot.publish(self):
+                # No event or provider invocation yet. Consume the slot even on failure.
+                self.phase, self.error = "bound", "IPC_WRITE"
+                self.snapshot.publish(self, release=True)
+                return
             self.task = asyncio.create_task(asyncio.wait_for(self.generate(req["text"]), 150))
             return
-        self.write()
+        self.snapshot.publish(self)
 
     def tick(self):
         try:
+            if self.answer and time.monotonic() > self.until:
+                self.answer = ""
+                if self.snapshot.dirty:
+                    self.phase, self.error = "unknown", "INTERRUPTED"
             if self.task and self.task.done():
                 task, self.task = self.task, None
                 try:
@@ -289,16 +302,15 @@ class Solo:
                     self.phase = "bound"
                 except (Exception, asyncio.CancelledError):
                     self.phase, self.error, self.answer = "unknown", "UNKNOWN", ""
-                self.write()
-                if self.phase == "bound":
-                    path(WORK).unlink(missing_ok=True)
-            elif not self.task and path(REQUEST).exists():
+                self.snapshot.publish(self, release=self.phase == "bound")
+            elif self.snapshot.dirty:
+                self.snapshot.publish(self)
+            elif self.sid and not self.task and path(REQUEST).exists():
                 self.command()
-            if self.answer and time.monotonic() > self.until:
-                self.answer = ""
-            if time.monotonic() - self.last_write > 2:
-                self.write()
+            elif time.monotonic() - self.last_write > 2:
+                self.snapshot.publish(self)
         except Exception:
-            # A local storage fault must not take down the paired session.
+            # Preserve a valid device id. A fresh slot invalidates the unread request.
+            self.slot = secrets.token_hex(16)
             self.phase, self.error, self.answer = "unknown", "SOLO_STORAGE", ""
-            self.sid = ""
+            self.snapshot.publish(self)

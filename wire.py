@@ -7,6 +7,7 @@ every invocation of check(). A returned id means API acceptance only.
 import asyncio
 import base64
 import ctypes as ct
+import inspect
 import json
 from json import JSONDecodeError
 import re
@@ -15,10 +16,22 @@ import sys
 import time
 from types import SimpleNamespace
 
+import aiohttp
 from aiohttp import ClientConnectorError, ClientSession, ClientTimeout, DummyCookieJar
 from botpy.api import BotAPI
 from botpy.http import BotHttp, Route
 from botpy.robot import Token
+
+
+def transport_available():
+    """Fail closed on an incompatible host without disrupting local chat."""
+    try:
+        version = tuple(map(int, aiohttp.__version__.split(".")))
+        return (len(version) == 3 and (3, 14, 1) <= version < (4,)
+                and all("middlewares" in inspect.signature(method).parameters
+                        for method in (ClientSession.__init__, ClientSession._request)))
+    except (AttributeError, TypeError, ValueError):
+        return False
 
 
 def permitted(rid):
@@ -254,14 +267,19 @@ class _Once:
             # constant extension-matched name only after checking its payload.
             _require(payload.get("srv_send_msg") is False and body.get("srv_send_msg") is False)
             body = dict(body, file_name={1: "reply.png", 3: "reply.silk"}[body["file_type"]])
-        async with ClientSession(timeout=ClientTimeout(total=5), trust_env=False,
+        async with ClientSession(timeout=ClientTimeout(total=5, ceil_threshold=6), trust_env=False,
                                  cookie_jar=DummyCookieJar(), middlewares=(),
                                  trace_configs=[], raise_for_status=False) as session:
             # Use BotHttp for SDK session refresh only. Its request() can log
             # headers and retry. Never copy the recipient into the wire body.
             detail["stage"] = "sdk_session"
             self.guard(authenticated=False)
-            await http.check_session()
+            try:
+                async with asyncio.timeout(3):
+                    await http.check_session()
+            except asyncio.TimeoutError:
+                detail["stage"] = "sdk_timeout"
+                raise
             detail["stage"] = "before_post"
             self.guard()
             if self.recheck is not None:
@@ -289,8 +307,9 @@ class _Once:
         if upload:
             detail["upload"] = "ok"
         detail["stage"] = "id_recheck"
-        self.guard()
-        _require(http._headers is envelope)
+        # Keep checking identity, binding and authorization. The eight-second
+        # freshness margin is a pre-submit guard, not a condition on a receipt.
+        self.guard(authenticated=False)
         return result
 
 
@@ -306,25 +325,28 @@ def _target(adapter, address, check):
     return address.user_openid, http, guard
 
 
-async def send_once(adapter, address, text, *, check, detail):
+async def send_once(adapter, address, text, *, check, detail, recheck):
     """One plain C2C submission with an opaque, validated acknowledgement."""
-    once = None
+    detail.pop("message", None)
     try:
+        if not transport_available():
+            detail["stage"] = "transport_unsupported"
+            return "skipped"
         detail["stage"] = "preflight"
-        _require(type(text) is str and text.strip() and "\0" not in text
+        _require(callable(recheck) and type(text) is str and text.strip() and "\0" not in text
                  and len(text.encode("utf-8")) <= 4096)
         detail["stage"] = "adapter"
         user, http, guard = _target(adapter, address, check)
         body = {"msg_type": 0, "content": text, "msg_seq": secrets.randbelow(10000)+1}
-        once = _Once(user, body, http, guard, detail)
+        once = _Once(user, body, http, guard, detail, phase="message", recheck=recheck)
         result = await BotAPI(once).post_c2c_message(openid=user, **body)
         _require(once.started is not None and _message_id(result))
-        detail["stage"] = "accepted"
+        detail.update(stage="accepted", message="accepted")
         return "accepted"
     except asyncio.CancelledError:
         raise asyncio.CancelledError() from None
     except Exception:
-        return "unknown" if once is not None and once.started is not None else "skipped"
+        return detail.get("message", "skipped")
 
 
 async def send_media_once(adapter, address, text, reply, *, check, detail, recheck):
@@ -332,6 +354,9 @@ async def send_media_once(adapter, address, text, reply, *, check, detail, reche
     detail.pop("upload", None)
     detail.pop("message", None)
     try:
+        if not transport_available():
+            detail["stage"] = "transport_unsupported"
+            return "media_local"
         from astrbot.core.platform.sources.qqofficial.qqofficial_message_event import QQOfficialMessageEvent
         from astrbot.core.utils.media_utils import MediaResolver
 

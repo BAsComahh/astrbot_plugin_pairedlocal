@@ -1,5 +1,5 @@
-# Same requirements as stock AstrBot 4.30.5 on Windows.
-aiohttp>=3.11.18
+# QQ mirroring requires client middleware controls. Tested with AstrBot 4.30.5.
+aiohttp>=3.14.1,<4
 cryptography>=44.0.3
 pillow>=11.2.1
 qq-botpy==1.2.1

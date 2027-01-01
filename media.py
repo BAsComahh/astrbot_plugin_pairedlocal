@@ -143,3 +143,26 @@ def speech_file(path, started):
         return validated({"kind": "audio", "data": base64.b64encode(raw).decode("ascii")})
     except Exception:
         raise ValueError("Invalid speech file") from None
+
+
+# Stock 4.30.5 adapters with local WAV output paths. This is a *candidate*
+# contract, not an assertion about the service's response codec/size.
+_WAV_SOURCES = {
+    "azure_tts_source": ("AzureNativeProvider", "AzureTTSProvider"),
+    "dashscope_tts": ("ProviderDashscopeTTSAPI",),
+    "deepseek_tts_api_source": ("ProviderDeepSeekTTSAPI",),
+    "edge_tts_source": ("ProviderEdgeTTS",),
+    "gemini_tts_source": ("ProviderGeminiTTSAPI",),
+    "genie_tts": ("GenieTTSProvider",),
+    "gsvi_tts_source": ("ProviderGSVITTS",),
+    "minimax_tts_api_source": ("ProviderMiniMaxTTSAPI",),
+    "openai_tts_api_source": ("ProviderOpenAITTSAPI",),
+    "stepfun_tts_api_source": ("ProviderStepFunTTSAPI",),
+}
+
+
+def wav_provider(provider):
+    cls = type(provider)
+    family = cls.__module__.removeprefix("astrbot.core.provider.sources.")
+    return (cls.__module__.startswith("astrbot.core.provider.sources.")
+            and cls.__name__ in _WAV_SOURCES.get(family, ()))

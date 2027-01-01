@@ -1,4 +1,4 @@
-﻿Rumi DeskPaw Windows client v0.4.10
+Rumi DeskPaw Windows client v0.4.11
 Code and artwork have separate permissions.
 
 1. Client code (C#, XAML and build script)
@@ -27,7 +27,7 @@ SOFTWARE.
 
 2. Bundled artwork (separate from the MIT code license)
 
-The artwork in client/motions.png (36 frames) and client/pet.ico, including
+The artwork in client/default.zip (229 frames) and client/pet.ico, including
 the copies embedded in the executable, is excluded from the MIT license.
 The respective rights holders reserve all rights except as stated below.
 
@@ -39,7 +39,7 @@ adaptation, or use in another product is licensed by this notice. You may
 replace these images with your own. The MIT terms above continue to apply
 to the client code independently of these artwork permissions.
 
-客户端代码、界面定义和构建脚本采用 MIT 许可。内置图标和 36 帧图集单独授权，
+客户端代码、界面定义和构建脚本采用 MIT 许可。内置图标和 229 帧图集单独授权，
 仅供本客户端显示、构建及随本客户端或配套源码原样分发，分发时请保留本声明。
 本声明未授权单独分发、改编素材或将素材用于其他产品。可替换为自己的形象。
 插件代码另按其仓库的 AGPL-3.0-or-later 许可分发。

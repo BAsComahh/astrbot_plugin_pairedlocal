@@ -130,3 +130,29 @@ def lock_host(name):
     except Exception:
         file.close()
         raise
+
+
+class Snapshot:
+    """A failed publication can only retry state, never claim or execute a turn."""
+    def __init__(self, name, work):
+        self.name, self.work = name, work
+        self.dirty = self.cleanup = False
+        self.failures = 0
+
+    def publish(self, owner, *, release=False):
+        self.cleanup |= release
+        self.dirty = True
+        try:
+            owner.write()
+            if self.cleanup:
+                path(self.work).unlink(missing_ok=True)
+                self.cleanup = False
+        except Exception:
+            self.failures += 1
+            if self.failures == 1:
+                import logging
+                logging.getLogger(__name__).warning("IPC_WRITE %s", self.name)
+            return False
+        self.dirty = False
+        self.failures = 0
+        return True
